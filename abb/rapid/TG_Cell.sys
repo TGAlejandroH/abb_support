@@ -21,6 +21,11 @@ MODULE TG_Cell(SYSMODULE)
     ! (the stTG_Touch* strings in TG_CellCal.sys), so a new welder or a test
     ! rig changes data, not code. docs/abb_touch_sense_port_v1.md D5/D11.
     !
+    ! Camera cooling (added 2026-12-14): TG_CamCoolOn / TG_CamCoolOff switch
+    ! the camera's cooling through one digital output. The output is not
+    ! chosen yet, so both are placeholders with an empty body, like the
+    ! phase-4 ones above; see the routines before making them live.
+    !
     ! TG_ActMechUnit (added 2026-09-23) has no FANUC counterpart - a FANUC
     ! motion group is always active. Every HMI-mode .tgs module that drives
     ! a positioner calls it once before any motion; see the routine.
@@ -67,6 +72,22 @@ MODULE TG_Cell(SYSMODULE)
         ! TG_AbortCycle (TG_Comms) calls it on every aborted cycle.
         SetDO doTG_Camera,0;
         TPWrite "TG: camera flap closed";
+    ENDPROC
+
+    PROC TG_CamCoolOn()
+        ! Camera cooling ON.
+        ! PLACEHOLDER (2026-12-14): intentionally empty, the output is not
+        ! chosen yet (doTG_CamCool is a working name). To make it live:
+        ! create the signal in the I/O configuration (EIO) FIRST, then
+        ! uncomment the SetDO here and in TG_CamCoolOff. An active SetDO on
+        ! a signal the controller does not have is an unknown symbol, and
+        ! the whole task stops linking - the cell's own programs included.
+        ! SetDO doTG_CamCool,1;
+    ENDPROC
+
+    PROC TG_CamCoolOff()
+        ! Camera cooling OFF. PLACEHOLDER, see TG_CamCoolOn.
+        ! SetDO doTG_CamCool,0;
     ENDPROC
 
     PROC TG_WeldPrep()
