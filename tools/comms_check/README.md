@@ -379,3 +379,51 @@ this tree, as on site:
 - 8 files read back identical, the program links, configuration differing: none.
 
 Expect the same CONFLICT on the cell.
+
+### Swapping `TG_Cell` alone (camera-cooling placeholders, 2026-12-15 visit)
+
+`TG_Cell.sys` gained `TG_CamCoolOn` / `TG_CamCoolOff`, two empty placeholder routines whose
+`SetDO` is commented out (no output is chosen yet). Only `TG_Cell` changes, so only `TG_Cell`
+is unloaded and reloaded on the pendant. The other seven modules stay loaded with their live
+values. The files are still staged, deleted and uploaded as a set, as on 2026-11-17.
+
+While `TG_Cell` is unloaded, the T_ROB1 program does not link (TG_Comms calls `TG_CamClose`,
+the PM part programs call `TG_ActMechUnit`). Production cannot start until step 8 is done or
+the old file is back.
+
+| # | Where | Do | Pass |
+|---|---|---|---|
+| 0 | Pendant | Full system backup. | Backup folder written. |
+| 1 | PC | `python comms_probe.py --ip 10.8.8.56 ping` | Reply. |
+| 2 | PC | `python tg_deploy.py --ip 10.8.8.56 status`, **before touching the pendant** | All 8 TG modules loaded; 8 files `identical to reference` (the cell still has the 2026-11-17 set). `program` WARN 403 in MANUAL is expected. |
+| 3 | PC | `python tg_deploy.py --ip 10.8.8.56 backup`, **with the modules still loaded** | `OVERALL: PASS`, and `snapshot` saves more than 0 PERS (11-17 had 0, because the modules were unloaded first). |
+| 4 | PC | `python tg_deploy.py stage` | `OVERALL: PASS`, no CONFLICT (the repo changed no cell value since 11-17). Each `carry` line is a value taken from the cell. Expect `TG_Cell.sys 13797 bytes sha 083bb3dc33e246c0` (different only if a `carry` line names `TG_Cell.sys`) and `TG_Python.mod 33896 bytes sha b9ac9d82a2eac9b3`; any other `TG_Python` hash means the TG_RoboCal checkout moved: look before uploading. |
+| 5 | Pendant | Stop the program. Program Editor -> Modules: unload **`TG_Cell` only**. | `TG_Cell` not listed, the other TG modules still listed. |
+| 6 | PC | `python tg_deploy.py --ip 10.8.8.56 delete` | Lists the 8 deleted files. |
+| 7 | PC | `python tg_deploy.py --ip 10.8.8.56 upload` | 8 x `read-back identical`. |
+| 8 | Pendant | Load Module `HOME:/TGS/TG_Cell.sys`, then Debug -> Check Program. | No error. |
+| 9 | PC | `python tg_deploy.py --ip 10.8.8.56 status` | 8 files `identical to reference`, configuration differing: `none`. |
+| 10 | Pendant | PP to Main, run as usual, then a second backup. | Production Manager idle as before. |
+
+`TG_Python.mod` on disk becomes TG_RoboCal's current copy (one comment differs from the loaded
+module). It is not reloaded: nothing changes until the next calibration session reloads it.
+
+**Going back:** unload `TG_Cell`, PUT `logs\deploy_<step 3 stamp>\backup\TG_Cell.sys` back to
+`HOME:/TGS/`, load it. On the VC that took 6 s.
+
+**Rehearsed 2026-12-14 on VC `4600-803651_Virtual`** (616-1, PM, TG_Python loaded), whose
+`TG_Cell.sys` was byte-identical to the cell's (sha `85052257514b8315`). Its own `logs_vc`
+folder, so nothing in `logs` points at the VC. The RWS `unloadmod` / `loadmod` stood in for the
+pendant in steps 5 and 8:
+- `backup` saved 80 live PERS; `stage --server-ip 127.0.0.1 --expect-system 4600-803651_Virtual
+  --prefer-live tTG_Weld,tTG_Cam` passed.
+- `TG_Cell` unloaded -> the program had errors, as expected. `delete`, `upload` (8 x identical).
+- `TG_Cell` loaded -> no fatal event, the program links. `status`: configuration differing: none.
+- A caller module (as an exported program would be) ran `TG_CamCoolOn`, `TG_CamCoolOff`,
+  `TG_CamOpen`, `TG_CamClose` to the end. With the OLD `TG_Cell` loaded, the same caller does
+  NOT link (40160): the cell must have the new `TG_Cell` before any exported program calls
+  the cooling routines.
+- Going back to the old file passed, and so did reloading the new one. The VC was left with
+  the new `TG_Cell`, the same 31 modules and all 80 PERS values as found.
+- The same `stage` run offline against the cell's 11-17 data (`--snapshot`) passed, and
+  differs from the 11-17 set in `TG_Cell.sys` and the `TG_Python.mod` comment only.

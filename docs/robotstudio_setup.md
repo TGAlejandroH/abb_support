@@ -1816,3 +1816,36 @@ Earlier runs:
 - FANUC. Its path is covered by the unit tests. Since D15 (2026-09-28) it follows ABB's TSP
   rule: a normal run is unchanged, while a skipped or unlocalized weld is no longer touched and
   the touch-up is cleared only at the TSP request. A FANUC dry run is the check for that.
+
+## 25. Camera cooling placeholders: `TG_CamCoolOn` / `TG_CamCoolOff` (2026-12-14)
+
+`TG_Cell.sys` has two new routines beside `TG_CamOpen` / `TG_CamClose`, to switch the
+camera's cooling on and off through one digital output. The output is not chosen yet, so
+both bodies are empty and hold only a commented `SetDO doTG_CamCool,1/0;` (`doTG_CamCool`
+is a working name). Nothing calls them yet: neither the Weld Planner export nor the resident
+modules.
+
+**Making them live, in this order:**
+1. Create the output in the I/O configuration (on the real cell, mapped to the cooling
+   hardware) and restart the controller.
+2. Uncomment the two `SetDO` lines, with the real signal name, and update
+   `hmi_prototype/test_tg_cell_cooling.py`, which pins the placeholder state.
+3. Swap `TG_Cell` (`tools/comms_check/README.md` section 8, "Swapping `TG_Cell` alone").
+
+Step 2 before step 1 is a broken cell: an active `SetDO` on a signal the controller does
+not have is an unknown symbol, so the whole T_ROB1 program stops linking, the cell's own
+production programs included. `tg_deploy.py stage` only guards `doTG_Camera` so far.
+
+A program that calls the cooling routines does not link against an older `TG_Cell` (40160,
+VC-measured). Put the new `TG_Cell` on a controller before any program that calls them.
+
+Setup: reload `TG_Cell.sys`.
+
+**Pass criteria:** (1) the program links with the new `TG_Cell` loaded; (2) a module that
+calls `TG_CamCoolOn; TG_CamCoolOff; TG_CamOpen; TG_CamClose;` runs to its end; (3) no
+change on the wire (the routines are controller-local and silent).
+
+*Status 2026-12-14: **validated** on VC `4600-803651_Virtual`. Criteria 1-2 were met with a
+one-off caller module, and with the old `TG_Cell` the same caller does not link. The
+single-module swap for MONARC was rehearsed there too (deploy README section 8). The VC was
+left with the new `TG_Cell` loaded.*
